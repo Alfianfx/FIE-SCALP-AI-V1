@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="FIE SCALP AI"
+        android:label="FIE SCALP AI V1"
         android:theme="@style/Theme.AppCompat.NoActionBar">
 
         <activity
