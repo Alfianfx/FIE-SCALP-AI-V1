@@ -3,3 +3,9 @@ app/build/
 .gradle/
 local.properties
 *.apk
+
+# FIE SCALP release signing secrets
+*.jks
+*.keystore
+*.p12
+keystore.properties
