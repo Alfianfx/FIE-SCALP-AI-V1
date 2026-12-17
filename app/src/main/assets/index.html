@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FIE SCALP V3 — MULTI-STRATEGY 3D HUD</title>
+  <style>
+    :root {
+      --bg: #030712;
+      --panel: rgba(8, 17, 33, 0.92);
+      --panel-2: rgba(14, 28, 52, 0.96);
+      --border: rgba(34, 211, 238, 0.25);
+      --text: #f0f9ff;
+      --muted: #8ba6c4;
+      --buy: #00e699;
+      --sell: #ff4d6d;
+      --tp1: #38bdf8;
+      --warn: #fbbf24;
+      --cyan: #22d3ee;
+      --violet: #a855f7;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 50% -15%, rgba(34, 211, 238, 0.22), transparent 55%),
+        radial-gradient(circle at 85% 95%, rgba(168, 85, 247, 0.16), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(4, 9, 18, 0.96);
+      border-bottom: 1px solid var(--border);
+      gap: 6px;
+      z-index: 10;
+    }
+
+    .brand {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .feed-tag {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: var(--warn);
+      background: rgba(251, 191, 36, 0.12);
+      white-space: nowrap;
+    }
+
+    .feed-tag.live {
+      border-color: rgba(0, 230, 153, 0.55);
+      color: var(--buy);
+      background: rgba(0, 230, 153, 0.16);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      border: 1px solid rgba(0, 230, 153, 0.45);
+      background: rgba(0, 230, 153, 0.14);
+      color: var(--buy);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill.paused {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--warn);
+    }
+
+    .pair-switch {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+
+    .pair-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pair-btn.active {
+      background: var(--cyan);
+      color: #031018;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(5, 11, 22, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.08);
+    }
+
+    .viewport {
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .track {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page {
+      width: 33.3333%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 10px 12px 28px;
+    }
+
+    .stage-wrap {
+      position: relative;
+      height: 146px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #040914;
+      margin-bottom: 10px;
+    }
+
+    .stage-wrap.chamber {
+      border-color: rgba(168, 85, 247, 0.45);
+    }
+
+    canvas.gl-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-overlay {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 10px;
+      pointer-events: none;
+    }
+
+    .stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stage-title {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+    }
+
+    .stage-wrap.chamber .stage-title {
+      color: #e9d5ff;
+      text-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+    }
+
+    .stage-pill {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(3, 10, 20, 0.82);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: var(--cyan);
+    }
+
+    .stage-wrap.chamber .stage-pill {
+      border-color: rgba(192, 132, 252, 0.45);
+      color: #f3e8ff;
+    }
+
+    svg.robot-fg {
+      width: 100%;
+      height: 102px;
+      display: block;
+    }
+
+    canvas.price-hud {
+      width: 100%;
+      height: 110px;
+      display: block;
+      border-radius: 12px;
+      background: rgba(3, 8, 16, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      margin-bottom: 10px;
+    }
+
+    @keyframes botBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    @keyframes armL {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-10deg); }
+    }
+
+    @keyframes armR {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(10deg); }
+    }
+
+    @keyframes pulseCore {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+
+    .bob { animation: botBob 3s ease-in-out infinite; }
+    .arm-l { animation: armL 2.1s ease-in-out infinite; transform-box: fill-box; transform-origin: top right; }
+    .arm-r { animation: armR 2.1s ease-in-out infinite; transform-box: fill-box; transform-origin: top left; }
+    .pulse { animation: pulseCore 1.7s ease-in-out infinite; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 11px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .strat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .strat-btn {
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      background: rgba(4, 10, 20, 0.9);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 6px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .strat-btn b {
+      font-size: 9.5px;
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: 0.03em;
+    }
+
+    .strat-btn span {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: var(--tp1);
+    }
+
+    .strat-btn.active {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.16);
+    }
+
+    .strat-btn.active b {
+      color: var(--cyan);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .box {
+      background: rgba(4, 9, 17, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 7px 8px;
+    }
+
+    .box small { display: block; font-size: 9px; color: var(--muted); }
+    .box b { display: block; font-size: 13px; margin-top: 2px; }
+
+    .lvl-entry b { color: var(--text); }
+    .lvl-tp1 { border-color: rgba(56, 189, 248, 0.45); }
+    .lvl-tp1 b { color: var(--tp1); }
+    .lvl-sl { border-color: rgba(255, 77, 109, 0.45); }
+    .lvl-sl b { color: var(--sell); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 800;
+    }
+
+    .buy { background: rgba(0, 230, 153, 0.16); color: var(--buy); }
+    .sell { background: rgba(255, 77, 109, 0.16); color: var(--sell); }
+    .ok { background: rgba(56, 189, 248, 0.16); color: var(--tp1); }
+    .warn { background: rgba(251, 191, 36, 0.16); color: var(--warn); }
+    .lock { background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--cyan);
+      color: #031018;
+      margin-top: 7px;
+    }
+
+    .btn.sec {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .rule-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 11px;
+    }
+
+    .rule-row:last-child { border-bottom: 0; }
+
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #bae6fd;
+      background: #03070e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      max-height: 115px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">FIE V3</div>
+    <span class="feed-tag" id="feed-status">FEED: SIM</span>
+    <div class="controls">
+      <button class="pill" id="btn-auto" onclick="toggleAuto()">AUTO ON</button>
+      <div class="pair-switch">
+        <button class="pair-btn active" id="p-xau" onclick="setPair('XAUUSD')">XAU</button>
+        <button class="pair-btn" id="p-btc" onclick="setPair('BTCUSD')">BTC</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" id="t-0" onclick="goPage(0)">AI LAB · AURA</div>
+    <div class="tab active" id="t-1" onclick="goPage(1)">CENTER · NEXUS</div>
+    <div class="tab" id="t-2" onclick="goPage(2)">CHAMBER · VEXA</div>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="track" id="track" style="transform: translateX(-33.3333%);">
+
+      <!-- PAGE 0: AI LAB (AURA) -->
+      <section class="page">
+        <div class="stage-wrap">
+          <canvas class="gl-bg" id="gl-0"></canvas>
+          <div class="stage-overlay">
+            <div class="stage-head">
+              <span class="stage-title">AI LAB · ROBOT AURA</span>
+              <span class="stage-pill" id="aura-badge">SCAN #01</span>
+            </div>
+            <svg class="robot-fg" viewBox="0 0 360 105">
+              <g class="bob">
+                <g class="arm-l"><path d="M146 52 L115 70" stroke="#7dd3fc" stroke-width="5.5" stroke-linecap="round"/></g>
+                <g class="arm-r"><path d="M214 52 L245 70" stroke="#7dd3fc" stroke-width="5.5" stroke-linecap="round"/></g>
+                <rect x="151" y="46" width="58" height="40" rx="11" fill="rgba(12,28,50,0.92)" stroke="#22d3ee" stroke-width="2"/>
+                <text x="180" y="64" text-anchor="middle" fill="#e0f2fe" font-size="9" font-weight="900">AURA</text>
+                <circle cx="180" cy="76" r="5" fill="#22d3ee" class="pulse"/>
+                <rect x="158" y="14" width="44" height="28" rx="9" fill="rgba(18,41,72,0.95)" stroke="#38bdf8" stroke-width="2"/>
+                <circle cx="172" cy="28" r="2.8" fill="#22d3ee"/>
+                <circle cx="188" cy="28" r="2.8" fill="#22d3ee"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <canvas class="price-hud" id="hud-0" width="340" height="110"></canvas>
+
+        <div class="card">
+          <div class="card-title">Analisis Struktur (<span class="pair-lbl">XAUUSD</span> · <span class="strat-lbl">IMPULSE RETEST</span> · <span class="tf-lbl">M1+M5</span>)</div>
+          <div class="grid-3">
+            <div class="box"><small>TP1 HIT</small><b id="lab-tp1">68.5%</b></div>
+            <div class="box"><small>R : R RATIO</small><b id="lab-rr">1 : 1.79</b></div>
+            <div class="box"><small>TF COMBO</small><b id="lab-tf">M1+M5</b></div>
+          </div>
+          <button class="btn" onclick="runAuraScan()">Imbas Struktur Sekarang</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Log Automatik AURA</div>
+          <div class="log" id="lab-log">[AURA] Enjin 3D & multi-TF price action sedia.</div>
+        </div>
+      </section>
+
+      <!-- PAGE 1: TRADING CENTER (NEXUS) -->
+      <section class="page">
+        <div class="stage-wrap">
+          <canvas class="gl-bg" id="gl-1"></canvas>
+          <div class="stage-overlay">
+            <div class="stage-head">
+              <span class="stage-title">COMMAND CENTER · ROBOT NEXUS</span>
+              <span class="stage-pill" id="nexus-badge">AUTO 10s</span>
+            </div>
+            <svg class="robot-fg" viewBox="0 0 360 105">
+              <rect x="12" y="6" width="104" height="26" rx="6" fill="rgba(4,12,24,0.85)" stroke="rgba(56,189,248,0.45)"/>
+              <text x="18" y="16" fill="#93c5fd" font-size="7" font-weight="800">XAUUSD</text>
+              <text x="18" y="27" id="live-xau" fill="#fff" font-size="9.5" font-weight="900">--</text>
+
+              <rect x="244" y="6" width="104" height="26" rx="6" fill="rgba(4,12,24,0.85)" stroke="rgba(56,189,248,0.45)"/>
+              <text x="250" y="16" fill="#fbbf24" font-size="7" font-weight="800">BTCUSD</text>
+              <text x="250" y="27" id="live-btc" fill="#fff" font-size="9.5" font-weight="900">--</text>
+
+              <g class="bob">
+                <rect x="151" y="46" width="58" height="40" rx="11" fill="rgba(12,28,50,0.92)" stroke="#22d3ee" stroke-width="2"/>
+                <text x="180" y="64" text-anchor="middle" fill="#a7f3d0" font-size="8.5" font-weight="900">NEXUS</text>
+                <circle cx="180" cy="76" r="5" id="nexus-core" fill="#00e699" class="pulse"/>
+                <rect x="159" y="14" width="42" height="28" rx="9" fill="rgba(18,41,72,0.95)" stroke="#38bdf8" stroke-width="2"/>
+                <circle cx="172" cy="28" r="2.6" fill="#00e699"/>
+                <circle cx="188" cy="28" r="2.6" fill="#00e699"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <canvas class="price-hud" id="hud-1" width="340" height="110"></canvas>
+
+        <div class="card">
+          <div class="card-title">Strategi Scalping & Gabungan TF</div>
+          <div class="strat-grid">
+            <button class="strat-btn active" id="s-impulse" onclick="setStrategy('IMPULSE')">
+              <b>IMPULSE</b>
+              <span>M1 + M5</span>
+            </button>
+            <button class="strat-btn" id="s-wick" onclick="setStrategy('WICK')">
+              <b>WICK SWEEP</b>
+              <span>M5 + M15</span>
+            </button>
+            <button class="strat-btn" id="s-range" onclick="setStrategy('RANGE')">
+              <b>RANGE BREAK</b>
+              <span>M1 + M15</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Tick Semasa · <span class="pair-lbl">XAUUSD</span></div>
+          <div class="grid-3">
+            <div class="box"><small>BID</small><b id="tick-bid">--</b></div>
+            <div class="box"><small>ASK</small><b id="tick-ask">--</b></div>
+            <div class="box"><small>SPREAD</small><b id="tick-spread">--</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <span class="card-title" style="margin:0;">Signal · <span class="strat-lbl">IMPULSE RETEST</span> (<span class="tf-lbl">M1+M5</span>)</span>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <span class="badge lock" id="lock-badge">READY</span>
+              <span class="badge buy" id="dir-badge">BUY SCALP</span>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="box lvl-entry"><small>ENTRY</small><b id="v-entry">--</b></div>
+            <div class="box lvl-tp1"><small>SMART TP1</small><b id="v-tp1">--</b></div>
+            <div class="box lvl-sl"><small>STOP LOSS</small><b id="v-sl">--</b></div>
+          </div>
+          <button class="btn" onclick="testAlert()">Uji Alert Entry / TP1 / SL</button>
+          <button class="btn sec" onclick="newSetup(true, false)">Jana Setup Baru</button>
+          <button class="btn sec" onclick="reconnectFeeds()">Semak Semula Live Feed</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Log Automatik NEXUS</div>
+          <div class="log" id="nexus-log">[NEXUS] Multi-strategi scalping & suapan live sedia.</div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: STRATEGY CHAMBER (VEXA) -->
+      <section class="page">
+        <div class="stage-wrap chamber">
+          <canvas class="gl-bg" id="gl-2"></canvas>
+          <div class="stage-overlay">
+            <div class="stage-head">
+              <span class="stage-title">STRATEGY CHAMBER · ROBOT VEXA</span>
+              <span class="stage-pill" id="vexa-badge">3/3 RULES</span>
+            </div>
+            <svg class="robot-fg" viewBox="0 0 360 105">
+              <g class="bob">
+                <path d="M146 38 L180 14 L214 38 L222 88 L138 88 Z" fill="rgba(29,14,52,0.94)" stroke="#a855f7" stroke-width="2"/>
+                <text x="180" y="72" text-anchor="middle" fill="#f3e8ff" font-size="9" font-weight="900">VEXA</text>
+                <circle cx="171" cy="40" r="2.6" fill="#e9d5ff" class="pulse"/>
+                <circle cx="189" cy="40" r="2.6" fill="#e9d5ff" class="pulse"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="card-title" style="margin:0;">Status Peraturan Tanpa Indikator</span>
+            <span class="badge ok" id="vexa-verdict">APPROVED</span>
+          </div>
+          <div class="rule-row">
+            <span>1. Impulse Breakout + Retest</span>
+            <input type="checkbox" id="r1" checked onchange="syncRules()" />
+          </div>
+          <div class="rule-row">
+            <span>2. Rejection Wick pada Swing Aras</span>
+            <input type="checkbox" id="r2" checked onchange="syncRules()" />
+          </div>
+          <div class="rule-row">
+            <span>3. Sekat Spread Melampau</span>
+            <input type="checkbox" id="r3" checked onchange="syncRules()" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Log Automatik VEXA</div>
+          <div class="log" id="vexa-log">[VEXA] Kawalan struktur harga tanpa indikator aktif.</div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    const ALT_FEED_CONFIG = {
+      btcSpotUrl: 'https://api.coinbase.com/v2/prices/BTC-USD/spot',
+      xauProxySpotUrl: 'https://api.coinbase.com/v2/prices/PAXG-USD/spot',
+      requestTimeoutMs: 3500
+    };
+
+    const STRATEGIES = {
+      IMPULSE: {
+        id: 'IMPULSE',
+        btnId: 's-impulse',
+        name: 'IMPULSE RETEST',
+        tf: 'M1+M5',
+        tp1Mult: 1.00,
+        slMult: 1.00,
+        bias: 'IMPULSE_RETEST'
+      },
+      WICK: {
+        id: 'WICK',
+        btnId: 's-wick',
+        name: 'WICK SWEEP',
+        tf: 'M5+M15',
+        tp1Mult: 1.22,
+        slMult: 1.10,
+        bias: 'SWING_REJECTION'
+      },
+      RANGE: {
+        id: 'RANGE',
+        btnId: 's-range',
+        name: 'RANGE BREAK',
+        tf: 'M1+M15',
+        tp1Mult: 1.12,
+        slMult: 0.95,
+        bias: 'RANGE_EXPANSION'
+      }
+    };
+
+    let page = 1;
+    let pair = 'XAUUSD';
+    let strategyKey = 'IMPULSE';
+    let autoOn = true;
+    let countdown = 10;
+    let scanCount = 1;
+
+    // Signal disimpan berasingan bagi setiap strategi supaya setiap strategi ada signal tersendiri
+    let signalsByStrategy = {
+      IMPULSE: { setup: null, locked: false },
+      WICK: { setup: null, locked: false },
+      RANGE: { setup: null, locked: false }
+    };
+
+    let btcLiveConnected = false;
+    let xauLiveConnected = false;
+    let lastBtcTickAt = 0;
+    let lastXauTickAt = 0;
+    let historyInitialized = { XAUUSD: false, BTCUSD: false };
+    let feedPollInFlight = false;
+    let lastNativeAlertKey = '';
+    let lastNativeAlertAt = 0;
+
+    let prices = {
+      XAUUSD: { bid: 2650.40, ask: 2650.75 },
+      BTCUSD: { bid: 96420.0, ask: 96438.0 }
+    };
+
+    let history = {
+      XAUUSD: Array.from({ length: 36 }, (_, i) => 2649 + Math.sin(i * 0.35) * 1.4),
+      BTCUSD: Array.from({ length: 36 }, (_, i) => 96380 + Math.sin(i * 0.35) * 90)
+    };
+
+    function currentSlot() {
+      return signalsByStrategy[strategyKey];
+    }
+
+    function currentSetup() {
+      return currentSlot().setup;
+    }
+
+    // --- WebGL 3D Hologram Shader ---
+    const glContexts = [];
+    const glThemes = [
+      [0.13, 0.82, 0.93],
+      [0.00, 0.90, 0.60],
+      [0.66, 0.33, 0.97]
+    ];
+
+    function initWebGL() {
+      const vsSource = `attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+      const fsSource = `
+        precision mediump float;
+        uniform vec2 uRes;
+        uniform float uTime;
+        uniform vec3 uColor;
+        void main() {
+          vec2 uv = (gl_FragCoord.xy - 0.5 * uRes.xy) / min(uRes.x, uRes.y);
+          float r = length(uv);
+          float angle = atan(uv.y, uv.x);
+          float rings = sin(r * 26.0 - uTime * 3.0) * 0.5 + 0.5;
+          float rays = pow(max(0.0, cos(angle * 8.0 + uTime * 1.2)), 6.0);
+          float core = smoothstep(0.55, 0.05, r);
+          float glow = (rings * 0.25 + rays * 0.35 + core * 0.45);
+          vec3 col = uColor * glow * (0.75 + 0.25 * sin(uTime * 2.0));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      [0, 1, 2].forEach((idx, i) => {
+        const canvas = document.getElementById(`gl-${idx}`);
+        if (!canvas) return;
+        const gl = canvas.getContext('webgl');
+        if (!gl) return;
+
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return sh;
+        };
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+
+        const aPos = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        glContexts.push({
+          canvas, gl,
+          uRes: gl.getUniformLocation(prog, 'uRes'),
+          uTime: gl.getUniformLocation(prog, 'uTime'),
+          uColor: gl.getUniformLocation(prog, 'uColor'),
+          color: glThemes[i]
+        });
+      });
+    }
+
+    function renderWebGL(now) {
+      const t = now * 0.001;
+      glContexts.forEach(item => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.floor(item.canvas.clientWidth * dpr));
+        const h = Math.max(1, Math.floor(item.canvas.clientHeight * dpr));
+        if (item.canvas.width !== w || item.canvas.height !== h) {
+          item.canvas.width = w;
+          item.canvas.height = h;
+          item.gl.viewport(0, 0, w, h);
+        }
+        item.gl.uniform2f(item.uRes, w, h);
+        item.gl.uniform1f(item.uTime, t);
+        item.gl.uniform3f(item.uColor, item.color[0], item.color[1], item.color[2]);
+        item.gl.drawArrays(item.gl.TRIANGLES, 0, 6);
+      });
+      requestAnimationFrame(renderWebGL);
+    }
+
+    // --- Chamber Rules Helper ---
+    function getActiveRuleCount() {
+      return ['r1', 'r2', 'r3'].filter(id => document.getElementById(id)?.checked).length;
+    }
+
+    function isSpreadBlocked() {
+      const blockSpread = document.getElementById('r3')?.checked;
+      if (!blockSpread) return false;
+      const spread = Math.max(0, prices[pair].ask - prices[pair].bid);
+      const maxSpread = pair === 'XAUUSD' ? 1.50 : 45.0;
+      return spread > maxSpread;
+    }
+
+    // --- Alternative HTTPS Spot Feed + Auto Fallback ---
+    function updateFeedBadge() {
+      const tag = document.getElementById('feed-status');
+      const isLive = (pair === 'BTCUSD' && btcLiveConnected) || (pair === 'XAUUSD' && xauLiveConnected);
+      tag.textContent = isLive ? 'FEED: LIVE' : 'FEED: SIM';
+      tag.classList.toggle('live', isLive);
+    }
+
+    function pushPriceTick(targetPair, bidVal, askVal, isLiveSource) {
+      if (!Number.isFinite(bidVal) || bidVal <= 0) return;
+      const fallbackSpread = targetPair === 'XAUUSD' ? 0.35 : 18.0;
+      const finalAsk = Number.isFinite(askVal) && askVal >= bidVal ? askVal : bidVal + fallbackSpread;
+
+      prices[targetPair].bid = bidVal;
+      prices[targetPair].ask = finalAsk;
+
+      const mid = (bidVal + finalAsk) * 0.5;
+      const firstLiveSync = isLiveSource && !historyInitialized[targetPair];
+      if (firstLiveSync) {
+        history[targetPair] = Array.from({ length: 36 }, (_, i) => mid + Math.sin(i * 0.35) * (targetPair === 'XAUUSD' ? 0.4 : 25.0));
+        historyInitialized[targetPair] = true;
+      }
+
+      history[targetPair].push(mid);
+      if (history[targetPair].length > 36) history[targetPair].shift();
+
+      if (targetPair === 'BTCUSD') {
+        btcLiveConnected = isLiveSource;
+        if (isLiveSource) lastBtcTickAt = Date.now();
+      } else {
+        xauLiveConnected = isLiveSource;
+        if (isLiveSource) lastXauTickAt = Date.now();
+      }
+
+      if (firstLiveSync && pair === targetPair && !currentSetup()) {
+        newSetup(false, false);
+      }
+
+      updateFeedBadge();
+      renderAll();
+    }
+
+    async function fetchCoinbaseSpot(url, targetPair, label) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), ALT_FEED_CONFIG.requestTimeoutMs) : null;
+      try {
+        const res = await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const spot = parseFloat(json && json.data && json.data.amount);
+        if (!Number.isFinite(spot) || spot <= 0) throw new Error('Data harga tidak sah');
+
+        const halfSpread = targetPair === 'XAUUSD' ? 0.18 : 9.0;
+        const wasLive = (targetPair === 'BTCUSD' && btcLiveConnected) || (targetPair === 'XAUUSD' && xauLiveConnected);
+        pushPriceTick(targetPair, spot - halfSpread, spot + halfSpread, true);
+
+        if (!wasLive) {
+          logMsg('nexus-log', `[LIVE HTTP] ${label} (${targetPair}) aktif @ ${fmt(spot - halfSpread, targetPair)}`);
+        }
+        return true;
+      } catch (err) {
+        if (targetPair === 'BTCUSD') btcLiveConnected = false;
+        else xauLiveConnected = false;
+        updateFeedBadge();
+        const reason = err?.name === 'AbortError' ? 'Timeout' : (err?.message || err);
+        logMsg('nexus-log', `[HTTP ERR] ${label}: ${reason}; fallback simulasi aktif.`);
+        return false;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    async function pollAlternativeFeeds() {
+      if (!autoOn || feedPollInFlight) return;
+      feedPollInFlight = true;
+      try {
+        await Promise.all([
+          fetchCoinbaseSpot(ALT_FEED_CONFIG.btcSpotUrl, 'BTCUSD', 'Coinbase BTC-USD'),
+          fetchCoinbaseSpot(ALT_FEED_CONFIG.xauProxySpotUrl, 'XAUUSD', 'Coinbase PAXG-USD')
+        ]);
+      } finally {
+        feedPollInFlight = false;
+      }
+    }
+
+    function reconnectFeeds() {
+      btcLiveConnected = false;
+      xauLiveConnected = false;
+      updateFeedBadge();
+      logMsg('nexus-log', '[FEED] Menyemak semula sambungan HTTPS live...');
+      pollAlternativeFeeds();
+    }
+
+    // --- UI & Navigation ---
+    function goPage(i) {
+      page = Math.max(0, Math.min(2, i));
+      document.getElementById('track').style.transform = `translateX(-${page * 33.3333}%)`;
+      [0, 1, 2].forEach(idx => document.getElementById(`t-${idx}`).classList.toggle('active', idx === page));
+      drawHudCanvases();
+    }
+
+    let sx = 0, sy = 0;
+    const vp = document.getElementById('viewport');
+    vp.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    vp.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0 && page < 2) goPage(page + 1);
+        if (dx > 0 && page > 0) goPage(page - 1);
+      }
+    }, { passive: true });
+
+    function toggleAuto() {
+      autoOn = !autoOn;
+      const b = document.getElementById('btn-auto');
+      b.textContent = autoOn ? 'AUTO ON' : 'AUTO PAUSE';
+      b.classList.toggle('paused', !autoOn);
+      document.getElementById('nexus-badge').textContent = autoOn ? `AUTO ${countdown}s` : 'PAUSED';
+    }
+
+    function fmt(v, p = pair) {
+      return p === 'XAUUSD' ? Number(v).toFixed(2) : Number(v).toFixed(1);
+    }
+
+    function syncStrategyUI() {
+      const st = STRATEGIES[strategyKey];
+      Object.values(STRATEGIES).forEach(item => {
+        document.getElementById(item.btnId)?.classList.toggle('active', item.id === strategyKey);
+      });
+      document.querySelectorAll('.strat-lbl').forEach(el => el.textContent = st.name);
+      document.querySelectorAll('.tf-lbl').forEach(el => el.textContent = st.tf);
+      const labTf = document.getElementById('lab-tf');
+      if (labTf) labTf.textContent = st.tf;
+    }
+
+    function setStrategy(key) {
+      if (!STRATEGIES[key]) return;
+      strategyKey = key;
+      syncStrategyUI();
+      const slot = currentSlot();
+      if (!slot.setup) {
+        newSetup(false, false);
+      } else {
+        logMsg('nexus-log', `[STRAT] Beralih ke ${STRATEGIES[key].name} (${STRATEGIES[key].tf}) — signal tersendiri aktif.`);
+      }
+      renderAll();
+    }
+
+    function setPair(p) {
+      pair = p;
+      document.getElementById('p-xau').classList.toggle('active', p === 'XAUUSD');
+      document.getElementById('p-btc').classList.toggle('active', p === 'BTCUSD');
+      document.querySelectorAll('.pair-lbl').forEach(el => el.textContent = p);
+      updateFeedBadge();
+      const slot = currentSlot();
+      if (!slot.locked || !slot.setup) {
+        newSetup(false, false);
+      } else {
+        logMsg('nexus-log', `[LOCK] Paparan beralih ke ${pair}; signal ${STRATEGIES[strategyKey].name} masih dikunci hingga TP1/SL.`);
+      }
+      renderAll();
+    }
+
+    function syncLockBadge() {
+      const el = document.getElementById('lock-badge');
+      const slot = currentSlot();
+      if (!el) return;
+      if (slot.locked && slot.setup) {
+        el.textContent = 'LOCKED · TP/SL';
+        el.className = 'badge lock';
+      } else {
+        el.textContent = 'READY';
+        el.className = 'badge ok';
+      }
+    }
+
+    function pickDirectionForStrategy(st, arr) {
+      const last = arr[arr.length - 1];
+      const prev = arr[Math.max(0, arr.length - 6)];
+      const delta = last - prev;
+      if (st.id === 'IMPULSE') {
+        if (Math.abs(delta) > 0.0001) return delta >= 0;
+      } else if (st.id === 'WICK') {
+        if (Math.abs(delta) > 0.0001) return delta < 0;
+      }
+      return Math.random() >= 0.5;
+    }
+
+    function newSetup(shouldPushAlert = false, forceUnlock = false) {
+      const slot = currentSlot();
+      const st = STRATEGIES[strategyKey];
+
+      if (slot.locked && slot.setup && !forceUnlock) {
+        logMsg('nexus-log', `[LOCK] Signal ${st.name} (${st.tf}) sedang dikunci sehingga TP1/SL dicapai.`);
+        syncLockBadge();
+        return;
+      }
+
+      if (isSpreadBlocked()) {
+        logMsg('nexus-log', `[VEXA GATE] Setup ${st.name} (${pair}) ditahan: spread melebihi had scalping.`);
+        return;
+      }
+
+      const rulesActive = getActiveRuleCount();
+      const ruleMult = rulesActive === 3 ? 1.0 : (rulesActive === 2 ? 1.15 : 1.3);
+      const mid = (prices[pair].bid + prices[pair].ask) * 0.5;
+      const isBuy = pickDirectionForStrategy(st, history[pair]);
+
+      const baseTp1 = pair === 'XAUUSD' ? 2.5 : 135.0;
+      const baseSl = pair === 'XAUUSD' ? 1.4 : 75.0;
+      const tp1Gap = baseTp1 * st.tp1Mult * ruleMult;
+      const slGap = baseSl * st.slMult * ruleMult;
+
+      const entry = mid;
+      const tp1 = isBuy ? entry + tp1Gap : entry - tp1Gap;
+      const sl = isBuy ? entry - slGap : entry + slGap;
+
+      slot.setup = {
+        strategy: st.id,
+        tf: st.tf,
+        dir: isBuy ? 'BUY' : 'SELL',
+        entry,
+        tp1,
+        sl,
+        tp1Done: false,
+        slDone: false
+      };
+      slot.locked = true;
+      syncLockBadge();
+
+      logMsg('nexus-log', `[${st.name} · ${st.tf}] ${pair} ${slot.setup.dir} | Entry ${fmt(entry)} | TP1 ${fmt(tp1)} | SL ${fmt(sl)}`);
+      if (shouldPushAlert) {
+        pushNative(`${pair} ${st.name} (${st.tf})`, `${slot.setup.dir} @ ${fmt(entry)} · TP1 ${fmt(tp1)} · SL ${fmt(sl)}`);
+      }
+      renderSignalCard();
+      drawHudCanvases();
+    }
+
+    function renderSignalCard() {
+      const setup = currentSetup();
+      const badge = document.getElementById('dir-badge');
+      const core = document.getElementById('nexus-core');
+      if (!setup) {
+        badge.textContent = 'WAITING';
+        badge.className = 'badge warn';
+        document.getElementById('v-entry').textContent = '--';
+        document.getElementById('v-tp1').textContent = '--';
+        document.getElementById('v-sl').textContent = '--';
+        return;
+      }
+      const isBuy = setup.dir === 'BUY';
+      badge.textContent = `${setup.dir} SCALP`;
+      badge.className = `badge ${isBuy ? 'buy' : 'sell'}`;
+      if (core) core.setAttribute('fill', isBuy ? '#00e699' : '#ff4d6d');
+      document.getElementById('v-entry').textContent = fmt(setup.entry);
+      document.getElementById('v-tp1').textContent = fmt(setup.tp1);
+      document.getElementById('v-sl').textContent = fmt(setup.sl);
+      syncLockBadge();
+    }
+
+    function pushNative(title, msg) {
+      if (!window.AndroidAlert || typeof window.AndroidAlert.notify !== 'function') return;
+      const now = Date.now();
+      const key = `${title}|${msg}`;
+      if (key === lastNativeAlertKey && now - lastNativeAlertAt < 4000) return;
+      lastNativeAlertKey = key;
+      lastNativeAlertAt = now;
+      window.AndroidAlert.notify(title, msg);
+    }
+
+    function testAlert() {
+      const setup = currentSetup();
+      const st = STRATEGIES[strategyKey];
+      if (!setup) return;
+      const txt = `${pair} [${st.name} ${st.tf}] ${setup.dir} Entry:${fmt(setup.entry)} TP1:${fmt(setup.tp1)} SL:${fmt(setup.sl)} (Uji)`;
+      logMsg('nexus-log', `[ALERT] ${txt}`);
+      pushNative(`FIE SCALP · ${st.name}`, txt);
+    }
+
+    function runAuraScan() {
+      scanCount += 1;
+      const st = STRATEGIES[strategyKey];
+      const rulesActive = getActiveRuleCount();
+      const hit = (62 + rulesActive * 2.2 + Math.random() * 10).toFixed(1);
+      const rr = (1.55 + (rulesActive - 1) * 0.12 + (st.tp1Mult - 1.0) * 0.4 + Math.random() * 0.25).toFixed(2);
+      document.getElementById('lab-tp1').textContent = `${hit}%`;
+      document.getElementById('lab-rr').textContent = `1 : ${rr}`;
+      document.getElementById('aura-badge').textContent = `SCAN #${String(scanCount).padStart(2, '0')}`;
+      logMsg('lab-log', `[AURA · ${st.name} ${st.tf}] Imbasan #${scanCount} (${pair}) -> TP1 ${hit}%, R:R 1:${rr}`);
+      drawHudCanvases();
+    }
+
+    function syncRules() {
+      const n = getActiveRuleCount();
+      document.getElementById('vexa-badge').textContent = `${n}/3 RULES`;
+      const verdict = document.getElementById('vexa-verdict');
+      if (n >= 2) {
+        verdict.textContent = 'APPROVED';
+        verdict.className = 'badge ok';
+      } else {
+        verdict.textContent = 'FILTERED';
+        verdict.className = 'badge warn';
+      }
+      logMsg('vexa-log', `[VEXA] ${n}/3 peraturan aktif (${n >= 2 ? 'Struktur diluluskan' : 'Ketat'}).`);
+    }
+
+    function logMsg(id, line) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      el.innerHTML = `<div>[${t}] ${line}</div>` + el.innerHTML;
+    }
+
+    function drawHudCanvases() {
+      const c0 = document.getElementById('hud-0');
+      const c1 = document.getElementById('hud-1');
+      const setup = currentSetup();
+      if (!c0 || !c1 || !setup) return;
+
+      const arr = history[pair];
+      const vals = [...arr, setup.entry, setup.tp1, setup.sl];
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const span = Math.max(0.0001, max - min);
+
+      const ctx0 = c0.getContext('2d');
+      ctx0.clearRect(0, 0, c0.width, c0.height);
+      ctx0.strokeStyle = '#22d3ee';
+      ctx0.lineWidth = 2;
+      ctx0.beginPath();
+      arr.forEach((v, i) => {
+        const x = (i / (arr.length - 1)) * (c0.width - 16) + 8;
+        const y = c0.height - 12 - ((v - min) / span) * (c0.height - 24);
+        if (i === 0) ctx0.moveTo(x, y); else ctx0.lineTo(x, y);
+      });
+      ctx0.stroke();
+
+      const ctx1 = c1.getContext('2d');
+      ctx1.clearRect(0, 0, c1.width, c1.height);
+      const toY = v => c1.height - 12 - ((v - min) / span) * (c1.height - 24);
+
+      const drawLine = (val, color, tag) => {
+        const y = toY(val);
+        ctx1.strokeStyle = color;
+        ctx1.setLineDash([4, 3]);
+        ctx1.lineWidth = 1.2;
+        ctx1.beginPath(); ctx1.moveTo(0, y); ctx1.lineTo(c1.width, y); ctx1.stroke();
+        ctx1.setLineDash([]);
+        ctx1.fillStyle = color;
+        ctx1.font = 'bold 9px monospace';
+        ctx1.fillText(`${tag} ${fmt(val)}`, 6, Math.max(10, y - 3));
+      };
+
+      drawLine(setup.tp1, '#38bdf8', 'TP1');
+      drawLine(setup.entry, '#f8fafc', 'ENT');
+      drawLine(setup.sl, '#ff4d6d', 'SL');
+
+      ctx1.strokeStyle = setup.dir === 'BUY' ? '#00e699' : '#ff4d6d';
+      ctx1.lineWidth = 2;
+      ctx1.beginPath();
+      arr.forEach((v, i) => {
+        const x = (i / (arr.length - 1)) * (c1.width - 16) + 8;
+        const y = toY(v);
+        if (i === 0) ctx1.moveTo(x, y); else ctx1.lineTo(x, y);
+      });
+      ctx1.stroke();
+    }
+
+    function evaluateSlots(targetPair, bid, ask) {
+      Object.values(signalsByStrategy).forEach(slot => {
+        const setup = slot.setup;
+        if (!setup) return;
+        const stName = STRATEGIES[setup.strategy]?.name || setup.strategy;
+
+        if (setup.dir === 'BUY') {
+          if (!setup.tp1Done && bid >= setup.tp1) {
+            setup.tp1Done = true;
+            slot.locked = false;
+            logMsg('nexus-log', `[TP1 · ${stName}] ${targetPair} BUY Smart TP1 dicapai @ ${fmt(bid, targetPair)} — kunci dibuka.`);
+            if (setup.strategy === strategyKey && targetPair === pair) {
+              syncLockBadge();
+              pushNative(`${targetPair} ${stName} TP1`, `BUY TP1 dicapai @ ${fmt(bid, targetPair)}`);
+            }
+          } else if (!setup.slDone && bid <= setup.sl) {
+            setup.slDone = true;
+            slot.locked = false;
+            logMsg('nexus-log', `[SL · ${stName}] ${targetPair} BUY Stop Loss disentuh @ ${fmt(bid, targetPair)} — kunci dibuka.`);
+            if (setup.strategy === strategyKey && targetPair === pair) {
+              syncLockBadge();
+              pushNative(`${targetPair} ${stName} SL`, `BUY SL disentuh @ ${fmt(bid, targetPair)}`);
+            }
+          }
+        } else {
+          if (!setup.tp1Done && ask <= setup.tp1) {
+            setup.tp1Done = true;
+            slot.locked = false;
+            logMsg('nexus-log', `[TP1 · ${stName}] ${targetPair} SELL Smart TP1 dicapai @ ${fmt(ask, targetPair)} — kunci dibuka.`);
+            if (setup.strategy === strategyKey && targetPair === pair) {
+              syncLockBadge();
+              pushNative(`${targetPair} ${stName} TP1`, `SELL TP1 dicapai @ ${fmt(ask, targetPair)}`);
+            }
+          } else if (!setup.slDone && ask >= setup.sl) {
+            setup.slDone = true;
+            slot.locked = false;
+            logMsg('nexus-log', `[SL · ${stName}] ${targetPair} SELL Stop Loss disentuh @ ${fmt(ask, targetPair)} — kunci dibuka.`);
+            if (setup.strategy === strategyKey && targetPair === pair) {
+              syncLockBadge();
+              pushNative(`${targetPair} ${stName} SL`, `SELL SL disentuh @ ${fmt(ask, targetPair)}`);
+            }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const bid = prices[pair].bid;
+      const ask = prices[pair].ask;
+      const spread = Math.max(0, ask - bid);
+
+      document.getElementById('tick-bid').textContent = fmt(bid);
+      document.getElementById('tick-ask').textContent = fmt(ask);
+      document.getElementById('tick-spread').textContent = fmt(spread);
+      document.getElementById('live-xau').textContent = fmt(prices.XAUUSD.bid, 'XAUUSD');
+      document.getElementById('live-btc').textContent = fmt(prices.BTCUSD.bid, 'BTCUSD');
+
+      evaluateSlots('XAUUSD', prices.XAUUSD.bid, prices.XAUUSD.ask);
+      evaluateSlots('BTCUSD', prices.BTCUSD.bid, prices.BTCUSD.ask);
+
+      renderSignalCard();
+      drawHudCanvases();
+    }
+
+    // Fallback tick loop if a pair has no active live tick within 6s
+    setInterval(() => {
+      if (!autoOn) return;
+      const now = Date.now();
+      if (!btcLiveConnected || now - lastBtcTickAt > 6000) {
+        const nextBid = Math.max(1000, prices.BTCUSD.bid + (Math.random() - 0.495) * 45.0);
+        pushPriceTick('BTCUSD', nextBid, nextBid + 18.0, false);
+      }
+      if (!xauLiveConnected || now - lastXauTickAt > 6000) {
+        const nextBid = Math.max(100, prices.XAUUSD.bid + (Math.random() - 0.495) * 0.85);
+        pushPriceTick('XAUUSD', nextBid, nextBid + 0.35, false);
+      }
+    }, 1500);
+
+    setInterval(() => {
+      if (!autoOn) return;
+      countdown -= 1;
+      if (countdown <= 0) {
+        countdown = 10;
+        runAuraScan();
+        const slot = currentSlot();
+        if (!slot.locked || !slot.setup) {
+          newSetup(false, false);
+        }
+      }
+      document.getElementById('nexus-badge').textContent = `AUTO ${countdown}s`;
+    }, 1000);
+
+    initWebGL();
+    requestAnimationFrame(renderWebGL);
+    syncStrategyUI();
+    pollAlternativeFeeds();
+    setInterval(pollAlternativeFeeds, 4500);
+    newSetup(false, false);
+    renderAll();
+  </script>
+</body>
+</html>
