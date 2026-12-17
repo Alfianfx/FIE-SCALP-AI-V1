@@ -26,14 +26,16 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: "gradle"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure local.properties exists
+      - name: Configure Android SDK & Gradle for Ubuntu
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          # Buang override aapt2 khusus Termux supaya guna aapt2 Linux
+          if [ -f gradle.properties ]; then
+            sed -i '/aapt2FromMavenOverride/d' gradle.properties
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || \
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
       - name: Build Debug APK
         run: |
