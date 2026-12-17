@@ -1,0 +1,68 @@
+name: Build and Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (contoh: v1.0.1-ai)"
+        required: true
+        default: "v1.0.1-ai"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Ensure local.properties exists
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Build Debug APK
+        run: |
+          if [ -x "./gradlew" ]; then
+            ./gradlew assembleDebug --no-daemon
+          else
+            gradle assembleDebug --no-daemon
+          fi
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK_SRC"
+          cp -f "$APK_SRC" "FIE_SCALP_AI_V1.apk"
+          ls -lh "FIE_SCALP_AI_V1.apk"
+
+      - name: Resolve release tag
+        id: tag_step
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG_VAL="${{ inputs.tag }}"
+          else
+            TAG_VAL="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG_VAL" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag_step.outputs.tag }}
+          name: FIE SCALP AI V1 (${{ steps.tag_step.outputs.tag }})
+          body: "Automated APK build for FIE SCALP AI V1 (${{ steps.tag_step.outputs.tag }})."
+          files: FIE_SCALP_AI_V1.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
