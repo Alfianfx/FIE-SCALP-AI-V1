@@ -11,6 +11,11 @@ on:
         description: "Release tag (contoh: v1.0.0)"
         required: true
         default: "v1.0.0"
+      publish:
+        description: "Terbitkan GitHub Release? Pilih true hanya apabila APK rasmi sudah sedia."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -88,6 +93,7 @@ jobs:
           echo "tag=$TAG_VAL" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish == true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag_step.outputs.tag }}
